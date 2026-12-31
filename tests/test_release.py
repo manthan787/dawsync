@@ -1,9 +1,11 @@
+import hashlib
 from pathlib import Path
 import tempfile
 import unittest
+import zipfile
 
 from dawsync import __version__
-from scripts.release import check_tag, project_version
+from scripts.release import ROOT, assemble, check_tag, project_version
 
 
 class ReleaseTests(unittest.TestCase):
@@ -22,9 +24,6 @@ class ReleaseTests(unittest.TestCase):
                 project_version(root)
 
     def test_assemble_requires_complete_set_and_checksums_helper(self):
-        import hashlib
-        import zipfile
-        from scripts.release import assemble
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)
             prefix = "DAWSync-" + __version__ + "-"
@@ -39,6 +38,8 @@ class ReleaseTests(unittest.TestCase):
                 self.assertIn("DAWSync-REAPER-helper/DAWSync.lua", helper.namelist())
             sums = (path / "SHA256SUMS.txt").read_text().splitlines()
             self.assertEqual(len(sums), 6)
+            downloads = (ROOT / "site/app.js").read_text(encoding="utf-8")
             for line in sums:
                 digest, name = line.split("  ")
+                self.assertIn(name.removeprefix(prefix), downloads)
                 self.assertEqual(hashlib.sha256((path / name).read_bytes()).hexdigest(), digest)
