@@ -1,79 +1,58 @@
 # DAWSync
 
-DAWSync turns an Ableton Live Arrangement into a portable REAPER project and brings a bandmate's REAPER changes back into a new Ableton working set. It is built for bands who share projects through Google Drive and want each person to keep using their own DAW.
+[**Download DAWSync**](https://manthan.io/dawsync/) · [Logic Pro guide](docs/LOGIC.md) · [REAPER setup](docs/WINDOWS.md) · [Build from source](docs/DEVELOPMENT.md)
 
-It exchanges rendered audio, markers, tempo, and timing. Plugins, MIDI devices, and DAW-specific automation stay editable in their native project and are printed into the audio handoff.
+DAWSync lets bandmates work on the same song in **Ableton Live, Logic Pro and REAPER**. Share aligned audio tracks, tempo and meter through a synced folder. Each handoff gets its own revision, and everyone keeps their original project. Effects, software instruments and automation travel as rendered audio.
 
 > [!IMPORTANT]
-> DAWSync is an early preview. The current Mac build has been exercised locally with Ableton Live 12.4.5 and REAPER 7.81. The generated project is designed for REAPER 7 on Windows, but a native Windows compatibility pass is still pending. Release builds are ad-hoc signed but not yet Apple-notarized.
+> Early preview. Logic Pro, Windows and Linux support starts with **0.2**. Check the version on [GitHub Releases](https://github.com/manthan787/dawsync/releases/latest) or [run the current source](docs/DEVELOPMENT.md). The Mac app is ad-hoc signed and has not been notarized. The Windows installer is unsigned.
 
-![DAWSync desktop app showing two saved song projects and their shared revision history](docs/images/dawsync-main.png)
+![DAWSync desktop showing a Logic Pro profile and three shared revisions using demo data](site/assets/session.png)
 
 ## Download
 
-Download the latest build from [GitHub Releases](https://github.com/manthan787/dawsync/releases/latest):
+The [download page](https://manthan.io/dawsync/#download) lists files from the latest published release. Each release includes SHA-256 checksums. The 0.2 build targets are listed below.
 
-- **Apple Silicon** for M-series Macs
-- **Intel** for Intel Macs
-- **REAPER helper** for the two dependency-free Lua files and Windows instructions
+| Platform | Package | Workflow |
+| --- | --- | --- |
+| macOS, Apple Silicon or Intel | ZIP, unpack and move DAWSync to Applications | Automated Live 12 Standard export, Logic WAV export and local returns |
+| Windows x64 | Per-user setup EXE | Publish exported WAVs, create Live sets, verify revisions and install the REAPER helper |
+| Linux x86-64 | Debian package or portable tarball | Verify handoffs, prepare files and use REAPER. Extract the tarball and run `DAWSync/DAWSync` |
+| REAPER 7 | Lua helper, also bundled with every generated project | Play, edit and send revisions from a local working copy |
 
-Unzip the Mac download, Control-click **DAWSync**, and choose **Open** the first time. This is the standard one-time path for an app that is signed but not yet notarized. macOS will separately request Accessibility and Automation access when DAWSync first controls Ableton.
+Use a shared folder that everyone can keep available offline. Google Drive for desktop is one option on Mac and Windows. No DAWSync account is required.
 
-Each release includes `SHA256SUMS.txt` for verifying the downloads. The REAPER helper is already bundled into every project exported by DAWSync, so bandmates normally do not need the separate helper download.
+## Start in Logic Pro
+
+Choose your saved `.logicx` in **Add project**. Export aligned WAV tracks from Logic, then choose **Publish WAV exports…**. DAWSync reads the saved tempo, meter and sample rate. Incoming revisions become local Final Cut Pro XML sessions with copied audio for import into Logic. Save the result as a new Logic project.
+
+See the [Logic Pro walkthrough](docs/LOGIC.md) for export settings, reference mixes and returns. Logic rendering is manual. Only one constant tempo and meter are supported.
+
+## Join a shared project
+
+To join an existing history in Live or Logic, choose **Join shared project…** and select the revision’s `manifest.json`. Pick your DAW and use the resulting local return. REAPER users can open `session.rpp` directly. Use the bundled action before editing.
 
 ## How the round trip works
 
 ```mermaid
 flowchart LR
-  subgraph Mac["Producer · Mac"]
-    A["Ableton Live<br/>Arrangement"]
-    M["DAWSync"]
-    N["New Ableton<br/>working set"]
-  end
-
-  G[("Google Drive<br/>verified revisions")]
-
-  subgraph Windows["Bandmate · Windows"]
-    R["REAPER<br/>local working copy"]
-    H["DAWSync.lua<br/>helper"]
-  end
-
-  A -->|Publish| M
-  M -->|WAV stems + session.rpp| G
-  G -->|Open complete revision| R
-  R -->|Save| H
-  H -->|Render + publish| G
-  G -->|Check or auto-import| M
-  M --> N
+  A["Live set"] -->|Rendered tracks| G["Shared revision"]
+  L["Logic project"] -->|Exported WAVs| G
+  G -->|session.rpp| R["REAPER working copy"]
+  R -->|Render on save| V["New revision"]
+  V -->|Import| N["New Live set"]
+  V -->|FCPXML and WAVs| M["New Logic project"]
 ```
 
-Every publish creates a new, immutable revision. DAWSync never edits the source Ableton set or a revision already shared through Drive.
-
-```mermaid
-flowchart LR
-  O["Original Ableton set"] -->|Make isolated copy| C["Temporary render set"]
-  C --> V1["Ableton revision"]
-  V1 --> W["REAPER working copy"]
-  W --> V2["REAPER revision"]
-  V2 --> N["New Ableton working set"]
-  O -. stays untouched .-> N
-```
-
-## What everyone needs
-
-| Person | Required |
-| --- | --- |
-| Ableton producer | macOS, Ableton Live 12 Standard, and the DAWSync app |
-| REAPER bandmate | REAPER 7 and the complete exported revision folder |
-| Everyone | Google Drive for desktop, with the shared exchange folder available offline |
-
-Your bandmate needs no plugin, Python install, SWS extension, or DAWSync app to audition the handoff. They can open `session.rpp` directly. To send edits back automatically, they load the included `DAWSync.lua` action once and run it whenever REAPER restarts.
+Every publish creates a new, immutable revision. The app validates the shared files before importing.
 
 ## First export from Ableton
 
+On Windows, export aligned WAVs from bar 1 to a dedicated folder. Choose the saved set, shared folder and **Publish WAV exports…**. Use the following steps for automatic rendering on macOS.
+
 1. Save the Live set and stop playback or recording.
 2. Open DAWSync and choose **Add project**.
-3. Select the `.als` file and the band's locally synced Google Drive folder.
+3. Select the `.als` file and the band’s shared folder.
 4. Choose the render range. A saved loop must start at `1.1.1`; otherwise, turn off **Use saved loop range** to export the complete Arrangement.
 5. Set an effect tail long enough for the song's reverbs and delays. Four seconds is the default.
 6. Select **Publish to REAPER** and let Live finish the automated export.
@@ -105,7 +84,7 @@ Keep that folder together. The project uses short ASCII filenames and relative m
 
 For a quick compatibility check, the bandmate only opens `session.rpp`. For a full round trip, follow the one-time helper setup in [Windows and REAPER setup](docs/WINDOWS.md).
 
-## Bringing a REAPER update back
+## Bringing a REAPER update back to Live
 
 After the bandmate saves with the helper running, Drive receives a new verified revision. On the Mac:
 
@@ -133,10 +112,8 @@ With **Sync saved changes** enabled, DAWSync watches the selected Ableton set an
 
 ## Current scope
 
-DAWSync currently supports Arrangement View, constant tempo, constant time signatures such as 3/4, 5/4, 6/8, and 7/8, mono or stereo RIFF WAV up to 192 kHz, top-level buses, separate returns, markers, printed effects and automation, and a muted master reference. Tempo or time-signature changes within a song, RF64, multichannel audio, editable MIDI exchange, and translation of plugin parameters are outside this version.
+DAWSync currently supports Arrangement View, constant tempo, constant time signatures such as 3/4, 5/4, 6/8, and 7/8, mono or stereo RIFF WAV up to 192 kHz, top-level buses, separate returns, markers, printed effects and automation, and a muted master reference when included. Tempo or time-signature changes within a song, RF64, multichannel audio, editable MIDI exchange, and translation of plugin parameters are outside this version.
 
 Printed stems are not always an exact decomposition of a mix with nonlinear bus or master processing. Use the included main reference when checking the handoff.
 
-Local settings, render jobs, returned sets, revision state, and error logs live in `~/Library/Application Support/DAWSync`. Private songs and rendered audio are excluded from the repository.
-
-To run from source, build the macOS app, use the CLI, or understand the package format, see the [development guide](docs/DEVELOPMENT.md).
+For local storage locations, native builds, CLI commands and the release process, see the [development guide](docs/DEVELOPMENT.md).

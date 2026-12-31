@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DAWSync — Same song. Different DAWs.</title>
+  <meta name="description" content="Send a session between Ableton Live, Logic Pro and REAPER. Exchange aligned audio tracks, keep every revision and work in your own DAW.">
+  <meta name="theme-color" content="#faf9f5">
+  <link rel="canonical" href="https://manthan.io/dawsync/">
+  <meta property="og:title" content="DAWSync — Same song. Different DAWs.">
+  <meta property="og:description" content="Share a session between Live, Logic Pro and REAPER without overwriting the original.">
+  <meta property="og:image" content="https://manthan.io/dawsync/assets/session.png">
+  <link rel="icon" href="assets/mark.svg">
+  <link rel="preload" href="assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body id="top">
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="ext" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="live" viewBox="0 0 24 24"><path d="M2 4v16M5 4v16M8 4v16M11 4v16M14 5h8m-8 4.5h8m-8 5h8M14 19h8"/></symbol>
+    <symbol id="logo-logic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.7"/><circle cx="12" cy="12" r="1.5"/></symbol>
+    <symbol id="logo-reaper" viewBox="0 0 24 24"><path d="M12 2 3 6v5c0 5 4 9 9 11 5-2 9-6 9-11V6zM3 9l5 5 5-7 3 8 5-5"/></symbol>
+  </svg>
+  <nav class="wrap" aria-label="Main">
+    <a href="#top" class="logo"><img src="assets/mark.svg" width="38" height="38" alt="">DAWSync</a>
+    <div class="links">
+      <a href="#workflow">How it works</a>
+      <a href="#guide">DAW guide</a>
+      <a href="https://github.com/manthan787/dawsync">GitHub <svg class="icon"><use href="#ext"/></svg></a>
+    </div>
+    <a class="button small" href="#download">Download <svg class="icon"><use href="#down"/></svg></a>
+  </nav>
+  <main>
+    <section class="hero wrap" aria-labelledby="intro">
+      <div class="pitch">
+        <div class="eyebrow"><span class="pilot"></span>Audio project exchange</div>
+        <h1 id="intro">Same song.<br>Different <span>DAWs.<svg viewBox="0 0 260 23" aria-hidden="true"><path d="M4 17Q93 -1 251 8Q153 7 56 20"/></svg></span></h1>
+        <p>Pass a session between Ableton Live, Logic Pro and REAPER. Your bandmates get aligned audio tracks. You keep your original project and every revision.</p>
+        <div class="actions">
+          <a class="button" id="primary" href="#download"><svg class="icon"><use href="#down"/></svg><span>Get DAWSync</span></a>
+          <a class="textlink" href="#workflow">How it works <span>↓</span></a>
+        </div>
+        <div class="note" id="release-note">Free desktop app &nbsp; / &nbsp; Early preview</div>
+      </div>
+      <div class="art" role="img" aria-label="Three multitrack arrangements pass the same audio from Ableton Live to Logic Pro and REAPER.">
+        <div class="sheet live">
+          <div class="bar"><svg class="icon"><use href="#live"/></svg>Ableton Live <code>.als</code></div>
+          <div class="arrangement"></div>
+        </div>
+        <div class="sheet logic">
+          <div class="bar"><svg class="icon"><use href="#logo-logic"/></svg>Logic Pro <code>.logicx</code></div>
+          <div class="arrangement"></div>
+        </div>
+        <div class="sheet reaper">
+          <div class="bar"><svg class="icon"><use href="#logo-reaper"/></svg>REAPER <code>.rpp</code></div>
+          <div class="arrangement"></div>
+        </div>
+        <svg class="wires" viewBox="0 0 560 510" aria-hidden="true">
+          <path d="M415 77c53-16 92 14 87 69m-16-18 16 21 16-20M148 270c-71-23-106 13-94 78m-18-18 19 20 12-24"/>
+          <path d="M18 107 3 104M21 91 4 79M31 76 22 58M462 407l21 7m-22 11 13 13m-27-3 4 18"/>
+        </svg>
+      </div>
+    </section>
+
+    <section class="workflow wrap" id="workflow">
+      <div class="eyebrow">How it works</div>
+      <h2>From your session to theirs.</h2>
+      <div class="steps">
+        <article>
+          <svg class="step-art" viewBox="0 0 72 58" aria-hidden="true"><rect x="4" y="6" width="54" height="38" rx="5" fill="#ffb58d"/><rect x="11" y="13" width="54" height="38" rx="5" fill="#fffdfa"/><path d="M18 31h2m4-5v11m5-16v21m5-15v10m5-13v15m5-19v23m5-16v10m5-7v4m4-2h1"/></svg>
+          <h3>Print your tracks</h3>
+          <p>Start in Live or Logic. Export each part from bar one so the instruments line up and your effects travel with them.</p>
+        </article>
+        <article>
+          <svg class="step-art" viewBox="0 0 72 58" aria-hidden="true"><path fill="#b9a6ff" d="M6 45V13q0-5 5-5h15l7 7h27q5 0 5 5v25q0 5-5 5H11q-5 0-5-5Z"/><path fill="#fffdfa" d="M6 44V26q0-5 5-5h49q5 0 5 5v18q0 6-5 6H11q-5 0-5-6Z"/><path d="m29 35 5 5 10-10"/></svg>
+          <h3>Share one folder</h3>
+          <p>Use a folder your band already syncs. DAWSync checks every file before import, so a half-downloaded take stays out of your mix.</p>
+        </article>
+        <article>
+          <svg class="step-art" viewBox="0 0 72 58" aria-hidden="true"><path fill="#87d9be" d="M15 22a22 22 0 1 1 0 14H6a31 31 0 0 0 57 4Q72 17 51 6 29-5 11 15l-6-5v16h17Z" transform="translate(5 5) scale(.84)"/><path d="M36 19v11l9 5"/></svg>
+          <h3>Send back a new version</h3>
+          <p>Record a part, change the arrangement or finish a mix. Each handoff has its own revision, so you can always go back.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="guide" id="guide">
+      <div class="wrap">
+        <div class="eyebrow">DAW guide</div>
+        <h2>What’s open in your studio?</h2>
+        <div class="guide-grid">
+          <div>
+            <div class="choices" aria-label="Select a DAW" role="group">
+              <button aria-pressed="true" aria-controls="ableton">Live</button>
+              <button aria-pressed="false" aria-controls="logic">Logic Pro</button>
+              <button aria-pressed="false" aria-controls="reaper">REAPER</button>
+            </div>
+            <article id="ableton">
+              <h3>Ableton Live 12</h3>
+              <p>Add your <code>.als</code> and shared folder. On Mac, DAWSync renders an isolated copy in Live 12 Standard. On Windows, use aligned WAV exports.</p>
+              <p>Import an update into a new Live set with Warp off. The previous tracks stay in the set with their outputs disabled.</p>
+              <a href="https://github.com/manthan787/dawsync#first-export-from-ableton">Live walkthrough <svg class="icon"><use href="#ext"/></svg></a>
+            </article>
+            <article id="logic" hidden>
+              <h3>Logic Pro for Mac</h3>
+              <p>Choose the <code>.logicx</code> project and export all tracks as WAVs over one range. DAWSync reads the saved tempo, meter and sample rate.</p>
+              <p>For a return, set the tempo and meter in Logic, then import <code>session.fcpxml</code> using Final Cut Pro XML. Save it as a new project.</p>
+              <a href="https://github.com/manthan787/dawsync/blob/main/docs/LOGIC.md">Logic walkthrough <svg class="icon"><use href="#ext"/></svg></a>
+            </article>
+            <article id="reaper" hidden>
+              <h3>REAPER 7</h3>
+              <p>Open <code>session.rpp</code> with its audio folder beside it. You can listen without installing the DAWSync app.</p>
+              <p>Load the bundled Lua action to create a local working copy. Save your edits and stop playback to send a new revision back.</p>
+              <a href="https://github.com/manthan787/dawsync/blob/main/docs/WINDOWS.md">REAPER walkthrough <svg class="icon"><use href="#ext"/></svg></a>
+            </article>
+          </div>
+          <a class="shot" href="assets/live.png" aria-label="View full-size DAWSync desktop preview"><img src="assets/live.png" alt="DAWSync desktop preview with a demo project and three shared revisions" width="1320" height="900"></a>
+        </div>
+        <p class="limits">DAWSync works with constant tempo and meter. Plug-ins, automation and MIDI instruments travel as rendered audio. Editable settings stay in the source project.</p>
+      </div>
+    </section>
+
+    <section id="download" class="downloads wrap">
+      <div>
+        <div class="eyebrow">Downloads</div>
+        <h2>Get DAWSync.</h2>
+        <p id="availability" aria-live="polite">See the latest release for available builds. Logic Pro support, Windows and Linux builds start with version 0.2.</p>
+        <a class="textlink" href="https://github.com/manthan787/dawsync/releases/latest">Release notes &amp; checksums <svg class="icon"><use href="#ext"/></svg></a>
+      </div>
+      <div>
+        <ul id="files">
+          <li><a href="https://github.com/manthan787/dawsync/releases/latest">View downloads on GitHub <svg class="icon"><use href="#ext"/></svg></a></li>
+        </ul>
+        <p class="fine">Mac builds are ad-hoc signed and aren’t notarized. Windows installers are unsigned. Check the SHA-256 checksum before installing.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="logo" href="#top"><img src="assets/mark.svg" width="30" height="30" alt="">DAWSync</a>
+    <span>By <a href="https://manthan.io/">Manthan Thakar</a></span>
+    <a href="https://github.com/manthan787/dawsync/issues">Report an issue <svg class="icon"><use href="#ext"/></svg></a>
+  </footer>
+</body>
+</html>
