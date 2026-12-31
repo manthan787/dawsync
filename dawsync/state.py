@@ -42,11 +42,13 @@ class State:
         self.db.execute("INSERT OR REPLACE INTO heads VALUES (?,?)", (m["project_id"], m["revision_id"]))
         self.db.commit()
 
-    def imported(self, rid):
+    def imported(self, rid, target="ableton"):
+        rid = rid if target == "ableton" else f"{target}:{rid}"
         row = self.db.execute("SELECT path FROM imports WHERE revision=?", (rid,)).fetchone()
         return Path(row[0]) if row else None
 
-    def record_import(self, rid, path):
+    def record_import(self, rid, path, target="ableton"):
+        rid = rid if target == "ableton" else f"{target}:{rid}"
         self.db.execute("INSERT OR REPLACE INTO imports VALUES (?,?)", (rid, str(path)))
         self.db.commit()
 

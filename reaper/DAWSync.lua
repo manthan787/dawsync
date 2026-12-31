@@ -1,5 +1,5 @@
 -- DAWSync: start on a generated session.rpp; save normally to publish updates.
--- Lua runs inside REAPER on Windows or macOS. No Python, SWS, or plugins required.
+-- Lua runs inside REAPER on Windows, macOS or Linux. No Python, SWS, or plugins required.
 local _, script = reaper.get_action_context()
 local script_dir = script:match("^(.*)[/\\]")
 local codec = dofile(script_dir .. "/codec.lua")
@@ -300,7 +300,7 @@ local function incoming()
     local data=read(join(folder,"manifest.json"))
     if data then
       local ok,m=pcall(codec.decode,data)
-      if ok and m.source_daw=="ableton" and m.project_id==ext(project,"project_id") and m.parent_revision==ext(project,"revision_id") then
+      if ok and (m.source_daw=="ableton" or m.source_daw=="logic") and m.project_id==ext(project,"project_id") and m.parent_revision==ext(project,"revision_id") then
         candidates[#candidates+1]={folder=folder,m=m}
       end
     end
@@ -316,7 +316,7 @@ local function incoming()
     if ready then
       project,path=open_working(c.folder,c.m,exchange)
       last_hash=codec.sha256(read(path) or "")
-      reaper.ShowConsoleMsg("DAWSync received Ableton revision "..c.m.revision_id..". Previous working copy is preserved.\n")
+      reaper.ShowConsoleMsg("DAWSync received "..c.m.source_daw.." revision "..c.m.revision_id..". Previous working copy is preserved.\n")
     end
   end
 end

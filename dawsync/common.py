@@ -69,7 +69,7 @@ def inside(root: Path, relative: str) -> Path:
         raise SyncError(f"Unsafe package path: {relative}")
     if any(not re.fullmatch(r"[a-zA-Z0-9_.-]+", x) for x in p.parts):
         raise SyncError(f"Nonportable package path: {relative}")
-    if any(safe_name(x.split(".")[0]) != x.split(".")[0].lower() for x in p.parts):
+    if any(safe_name(x.split(".")[0], limit=160) != x.split(".")[0].lower() for x in p.parts):
         raise SyncError(f"Reserved package path: {relative}")
     target = (root / relative).resolve()
     if not target.is_relative_to(root.resolve()):

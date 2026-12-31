@@ -32,7 +32,7 @@ def validate(folder: Path) -> dict:
         identifier(m["parent_revision"], "parent revision")
         if m["parent_revision"] == m["revision_id"]:
             raise SyncError("A revision cannot be its own parent.")
-    if m.get("source_daw") not in ("ableton", "reaper"):
+    if m.get("source_daw") not in ("ableton", "reaper", "logic"):
         raise SyncError("Invalid source DAW.")
     tempo = m.get("tempo")
     if not isinstance(tempo, dict) or not 20 <= finite(tempo.get("bpm"), "tempo", 1) <= 999:
@@ -115,7 +115,8 @@ def create_revision(destination: Path, *, project_id: str, project_name: str, so
                     bpm: float = 120, numerator: int = 4, denominator: int = 4,
                     source_daw: str = "ableton", parent_revision: str | None = None,
                     markers: list | None = None, original_set_hash: str | None = None,
-                    content_end_seconds: float | None = None) -> Path:
+                    content_end_seconds: float | None = None,
+                    render_policy: str = "top-level post-fader buses and separate returns; master is a muted reference") -> Path:
     """Stage locally and publish once. The manifest validates arrival on Drive."""
     identifier(project_id, "project ID")
     rid = new_id()
@@ -135,7 +136,11 @@ def create_revision(destination: Path, *, project_id: str, project_name: str, so
             target = inside(stage, filename)
             if target.exists():
                 raise SyncError("Duplicate source track ID.")
+            before = source.stat()
             shutil.copyfile(source, target)
+            after = source.stat()
+            if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+                raise SyncError(f"Still exporting {source.name}. Wait for export to finish and try again.")
             info = wav_info(target)
             tracks.append({"id": tid, "name": name, "role": item.get("role", "stem"), "file": filename,
                            "frames": info["frames"], "duration": info["duration"], "start_seconds": 0,
@@ -150,7 +155,7 @@ def create_revision(destination: Path, *, project_id: str, project_name: str, so
              "tracks": tracks, "markers": markers or [], "reaper_project": "session.rpp",
              "original_set_hash": original_set_hash,
              "content_end_seconds": content_end_seconds if content_end_seconds is not None else tracks[0]["duration"],
-             "render_policy": "top-level post-fader buses and separate returns; master is a muted reference"}
+             "render_policy": render_policy}
         write_project(stage / "session.rpp", m)
         for filename in ("DAWSync.lua", "codec.lua"):
             helper = ROOT / "reaper" / filename
