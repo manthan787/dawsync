@@ -29,11 +29,21 @@ class Projects:
             if source in (entry.get("source"), entry.get("original_source")):
                 self.active = pid
                 return pid
-        empty = next((pid for pid, e in self.entries.items() if not e.get("source")), None)
+        empty = next((pid for pid, e in self.entries.items() if not e.get("source") and not e.get("project_name")), None)
         pid = empty or new_id()
         self.entries[pid] = {"project_id": pid, "source": source, "original_source": source,
                              "project_name": Path(source).stem, "exchange": str(exchange),
                              "use_loop": True, "tail": 4}
+        self.active = pid
+        return pid
+
+    def join(self, manifest, exchange, target):
+        pid = manifest["project_id"]
+        if pid not in self.entries:
+            if len(self.entries) == 1 and not self.current.get("source") and not self.current.get("project_name"):
+                self.entries.clear()
+            self.entries[pid] = {"project_id": pid, "project_name": manifest["project_name"],
+                                 "exchange": str(exchange), "target": target}
         self.active = pid
         return pid
 

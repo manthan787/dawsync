@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "dawsync"
 dynamic = ["version"]
-description = "Versioned audio collaboration between Ableton Live and REAPER"
+description = "Versioned audio collaboration between Ableton Live, Logic Pro and REAPER"
 requires-python = ">=3.11"
 dependencies = []
 

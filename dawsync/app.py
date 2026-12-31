@@ -9,13 +9,14 @@ import sys
 import time
 import traceback
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal, Qt
-from PySide6.QtGui import QColor, QFont
-from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMessageBox, QTableWidgetItem
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QFont
+from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMainWindow, QMessageBox, QTableWidgetItem
 
+from . import logic
 from .ableton import inspect_set
 from .common import SyncError, sha256
-from .engine import DATA, publish, receive
+from .engine import DATA, publish, publish_stems, receive
 from .macos import APP
 from .package import ROOT, validate
 from .state import State
@@ -86,17 +87,50 @@ class Window(QMainWindow):
         self.activity.append(datetime.now().strftime("%H:%M:%S") + "  " + message)
 
     def save_config(self, *_):
+        if self.source.text().strip():
+            self.config["target"] = self.target
         self.config.update(source=self.source.text().strip(), exchange=self.exchange.text().strip(),
                            use_loop=self.loop.isChecked(), tail=self.tail.value())
         self.projects.save()
 
+    @property
+    def target(self):
+        source = self.source.text().strip()
+        if source:
+            return "logic" if Path(source).suffix.lower() == ".logicx" else "ableton"
+        return self.config.get("target", "ableton")
+
+    @property
+    def manual(self):
+        return self.target == "logic" or sys.platform != "darwin"
+
     def refresh_summary(self):
+        is_logic = self.target == "logic"
+        self.route.setText("LOGIC PRO   ↔   REAPER" if is_logic else "ABLETON LIVE   ↔   REAPER")
+        self.open_button.setText("Show Logic return  ↗" if is_logic else
+                                 ("Show Ableton return  ↗" if sys.platform.startswith("linux") else "Open Ableton return  ↗"))
+        self.publish_button.setText("Publish WAV exports…" if self.manual else "Publish to REAPER  ↗")
+        self.live_options.setVisible(not self.manual)
+        self.manual_hint.setVisible(self.manual)
+        self.manual_hint.setText(
+            "In Logic, export All Tracks as Audio Files to an empty folder. Choose WAV and the same range from bar 1 for every track."
+            if is_logic else "Export aligned WAV tracks from Live starting at bar 1, then choose the export folder when publishing.")
+        if self.manual:
+            self.auto.setChecked(False)
         if not self.source.text().strip():
-            self.song_name.setText("Your next session")
-            self.summary.setText("Connect a project to get started.")
+            self.song_name.setText(self.config.get("project_name", "Your next session"))
+            self.summary.setText("Choose your saved .logicx to publish changes." if is_logic else "Connect a project to get started.")
+            if not self.config.get("target"):
+                self.route.setText("LIVE   /   LOGIC PRO   /   REAPER")
             return
         self.song_name.setText(self.config.get("project_name") or Path(self.source.text()).stem)
         try:
+            if is_logic:
+                info = logic.inspect_project(Path(self.source.text()))
+                self.config["project_name"] = info.name
+                self.song_name.setText(info.name)
+                self.summary.setText(f"{info.bpm:g} BPM  ·  {info.numerator}/{info.denominator}  ·  {info.sample_rate / 1000:g} kHz  ·  Logic Pro alternative {info.alternative}")
+                return
             info = inspect_set(Path(self.source.text()))
             self.config["project_name"] = info.name
             self.song_name.setText(info.name)
@@ -105,14 +139,62 @@ class Window(QMainWindow):
             self.summary.setText(str(exc))
 
     def refresh_projects(self):
+        for pid in set(self.projects_list.buttons) - set(self.projects.entries):
+            self.projects_list.buttons.pop(pid).deleteLater()
         for pid, entry in self.projects.entries.items():
             text = entry.get("project_name") or (Path(entry["source"]).stem if entry.get("source") else "New project")
             self.projects_list.update_project(pid, text, entry.get("source", ""), pid == self.projects.active)
 
+    def pick_source(self):
+        start = self.source.text() or str(Path.home() / "Music")
+        # macOS presents .logicx packages as documents. Other platforms see folders.
+        if sys.platform != "darwin":
+            choice, ok = QInputDialog.getItem(self, "Local project", "Project type",
+                                               ["Ableton Live (.als)", "Logic Pro (.logicx folder)"], 0, False)
+            if not ok:
+                return ""
+            if choice.startswith("Logic"):
+                return QFileDialog.getExistingDirectory(self, "Choose .logicx folder", start)
+        return QFileDialog.getOpenFileName(self, "Choose a Live or Logic Pro project", start,
+                                           "DAW projects (*.als *.logicx)")[0]
+
+    def join_project(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Choose a shared revision's manifest.json",
+                                               self.exchange.text(), "DAWSync revision (manifest.json)")
+        if not path:
+            return
+        folder = Path(path).parent
+        choice, ok = QInputDialog.getItem(self, "Join shared project", "Create a local return for",
+                                           ["Ableton Live", "Logic Pro"], 0, False)
+        if not ok:
+            return
+        target = "logic" if choice == "Logic Pro" else "ableton"
+        self.save_config()
+        known = set(self.projects.entries)
+        def operation(log):
+            m = validate(folder)
+            if folder.parts[-3:] != (m["project_id"], "revisions", m["revision_id"]):
+                raise SyncError("Choose manifest.json in the shared <project>/revisions/<revision> folder.")
+            if m["project_id"] in known:
+                raise SyncError("This project is already in the sidebar. Select it and check for updates.")
+            result = receive(folder, None, data=DATA, allow_branch=True, target=target, expected_project=m["project_id"])
+            return m, result
+
+        def complete(pair):
+            m, result = pair
+            pid = self.projects.join(m, folder.parents[2], target)
+            entry = self.projects.current
+            entry["latest_return"] = str(result)
+            if target == "ableton":
+                entry.update(source=str(result), last_source_hash=sha256(result))
+            self.activate_project(pid)
+            self.log_return(result)
+        self.run_job("Verifying the shared project…", operation, complete)
+
     def add_project(self):
         if self.busy:
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Add an Ableton project", str(Path.home() / "Music"), "Ableton Live Sets (*.als)")
+        path = self.pick_source()
         if not path:
             return
         self.save_config()
@@ -152,26 +234,27 @@ class Window(QMainWindow):
         self.scan()
 
     def choose_source(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Choose Ableton set", self.source.text(), "Ableton Live Sets (*.als)")
+        path = self.pick_source()
         if path:
-            if self.config.get("source") != path:
-                self.config.pop("last_source_hash", None)
             self.source.setText(path)
-            self.save_config()
-            self.refresh_summary()
-            self.refresh_projects()
+            self.source_edited()
 
     def source_edited(self):
         path = self.source.text().strip()
         if path != self.config.get("source"):
+            self.auto.setChecked(False)
             self.config.pop("last_source_hash", None)
+            if path and self.target != self.config.get("target", "ableton"):
+                self.config.pop("latest_return", None)
+            if path:
+                self.config["target"] = self.target
             self.pending_source = None
         self.save_config()
         self.refresh_summary()
         self.refresh_projects()
 
     def choose_exchange(self):
-        path = QFileDialog.getExistingDirectory(self, "Choose shared Google Drive folder", self.exchange.text())
+        path = QFileDialog.getExistingDirectory(self, "Choose shared folder", self.exchange.text())
         if path:
             self.exchange.setText(path)
             self.save_config()
@@ -179,9 +262,10 @@ class Window(QMainWindow):
     def inputs(self):
         source, exchange = self.source.text().strip(), self.exchange.text().strip()
         if not source or not exchange:
-            raise SyncError("Choose your Ableton set and shared exchange folder first.")
+            raise SyncError("Choose a saved .als or .logicx project and a shared folder first.")
         source, exchange = Path(source).expanduser(), Path(exchange).expanduser()
-        if not source.is_file() or not exchange.is_dir():
+        exists = source.is_dir() if self.target == "logic" else source.is_file() and source.suffix.lower() == ".als"
+        if not exists or not exchange.is_dir():
             raise SyncError("The chosen set and shared folder must exist locally.")
         self.save_config()
         return source, exchange
@@ -190,44 +274,29 @@ class Window(QMainWindow):
         if self.busy:
             return
         self.busy = True
-        self.projects_list.setEnabled(False)
-        self.add_project_button.setEnabled(False)
-        self.source.setEnabled(False)
-        self.exchange.setEnabled(False)
-        for button in self.setup_buttons:
-            button.setEnabled(False)
+        controls = (self.projects_list, self.add_project_button, self.join_button, self.source, self.exchange,
+                    self.live_options, *self.setup_buttons, self.publish_button, self.check_button,
+                    self.import_button, self.open_button)
+        for control in controls:
+            control.setEnabled(False)
         self.status.setText(description)
-        for b in (self.publish_button, self.check_button, self.import_button, self.open_button):
-            b.setEnabled(False)
         job = Job(operation)
         self.current_job = job
         job.signals.log.connect(self.log)
         def finish(result):
             self.busy = False
-            self.projects_list.setEnabled(True)
-            self.add_project_button.setEnabled(True)
-            self.source.setEnabled(True)
-            self.exchange.setEnabled(True)
-            for button in self.setup_buttons:
-                button.setEnabled(True)
-            for b in (self.publish_button, self.check_button, self.import_button, self.open_button):
-                b.setEnabled(True)
+            for control in controls:
+                control.setEnabled(True)
             self.status.setText("Ready · originals are preserved")
             complete(result)
         def failed(message):
             self.busy = False
-            self.projects_list.setEnabled(True)
-            self.add_project_button.setEnabled(True)
-            self.source.setEnabled(True)
-            self.exchange.setEnabled(True)
-            for button in self.setup_buttons:
-                button.setEnabled(True)
+            for control in controls:
+                control.setEnabled(True)
             if self.auto.isChecked():
                 self.auto.setChecked(False)
                 self.log("Automatic sync paused. Resolve the issue and enable it again to retry.")
-            for b in (self.publish_button, self.check_button, self.import_button, self.open_button):
-                b.setEnabled(True)
-            self.status.setText("Paused · " + message.splitlines()[0])
+            self.status.setText("Paused · " + (message or "Unexpected error").splitlines()[0])
             self.log(message)
             if not quiet:
                 QMessageBox.warning(self, "DAWSync paused", message)
@@ -246,19 +315,28 @@ class Window(QMainWindow):
             self.config["last_source_hash"] = result["source_hash"]
             self.config["latest_revision"] = result["folder"]
             self.save_config()
-            self.log("Windows handoff ready: " + result["folder"] + "/session.rpp")
+            self.log("REAPER handoff ready: " + result["folder"] + "/session.rpp")
             self.pending_source = None
             self.scan()
-        self.run_job("Preparing and rendering in Ableton…", lambda log: publish(source, exchange, pid, use_loop=loop, tail=tail, log=log), complete)
+        if self.manual:
+            folder = QFileDialog.getExistingDirectory(self, "Select the folder containing only this export’s WAV tracks",
+                                                       self.config.get("stems", str(source.parent)))
+            if folder:
+                self.config["stems"] = folder
+                self.run_job("Verifying exported WAV tracks…",
+                             lambda log: publish_stems(source, Path(folder), exchange, pid, data=DATA), complete)
+        else:
+            self.run_job("Preparing and rendering in Ableton…",
+                         lambda log: publish(source, exchange, pid, use_loop=loop, tail=tail, log=log, data=DATA), complete)
 
     def scan(self, *_):
         if self.busy:
             return
-        try:
-            _, exchange = self.inputs()
-        except SyncError:
+        exchange = Path(self.exchange.text().strip()).expanduser()
+        if not self.exchange.text().strip() or not exchange.is_dir():
             return
         pid = self.config["project_id"]
+        target = self.target
         def operation(log):
             state = State(DATA / "state.sqlite")
             entries = []
@@ -269,9 +347,11 @@ class Window(QMainWindow):
                         continue
                     try:
                         m = validate(folder)
+                        if m["project_id"] != pid or m["revision_id"] != folder.name:
+                            raise SyncError("Revision identity does not match its location.")
                         state.register(m, folder)
-                        imported = state.imported(m["revision_id"])
-                        status = "Imported" if imported else ("Published" if m["source_daw"] == "ableton" else ("Ready" if m["parent_revision"] == head else "Separate branch"))
+                        imported = state.imported(m["revision_id"], target)
+                        status = "Imported" if imported else ("Published" if m["source_daw"] == target else ("Ready" if m["parent_revision"] == head else "Separate branch"))
                         entries.append({"folder": folder, "manifest": m, "status": status})
                     except (SyncError, OSError) as exc:
                         entries.append({"folder": folder, "status": "Waiting for Drive", "error": str(exc)})
@@ -315,9 +395,11 @@ class Window(QMainWindow):
         self.import_entry(entry, allow_branch=branch)
 
     def import_entry(self, entry, automatic=False, allow_branch=False):
-        try:
-            source, _ = self.inputs()
-        except SyncError:
+        target = self.target
+        pid = self.config["project_id"]
+        source = Path(self.source.text()).expanduser() if self.source.text() else None
+        if target == "ableton" and (not source or not source.is_file()):
+            self.warn_once("Choose a local Ableton set first.")
             return
         baseline = self.config.get("last_source_hash")
         if automatic and baseline and sha256(source) != baseline:
@@ -325,33 +407,50 @@ class Window(QMainWindow):
             return
         def complete(path):
             self.config["latest_return"] = str(path)
-            self.log("Ableton return ready: " + str(path))
-            self.source.setText(str(path))
-            self.config["last_source_hash"] = sha256(path)
-            if automatic:
-                subprocess.run(["open", "-a", APP, str(path)], check=True)
+            self.log_return(path)
+            if target == "ableton":
+                self.source.setText(str(path))
+                self.config["last_source_hash"] = sha256(path)
+                if automatic:
+                    self.open_return()
             self.save_config()
             self.refresh_summary()
             self.refresh_projects()
             self.scan()
-        self.run_job("Creating a new Ableton working set…", lambda log: receive(entry["folder"], source, allow_branch=allow_branch), complete, quiet=automatic)
+        description = "Preparing a Logic XML return…" if target == "logic" else "Creating a new Ableton working set…"
+        self.run_job(description, lambda log: receive(entry["folder"], source, data=DATA, allow_branch=allow_branch,
+                                                     target=target, expected_project=pid), complete, quiet=automatic)
+
+    def log_return(self, path):
+        if self.target == "logic":
+            self.log("In Logic, choose File → Import → Final Cut Pro XML. Use the tempo and meter in README.txt.")
+        self.log("Return ready: " + str(path))
+
+    def open_local(self, path):
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
+            self.warn_once("Could not open " + str(path))
 
     def open_return(self):
         path = self.config.get("latest_return")
         if path and Path(path).is_file():
-            subprocess.run(["open", "-a", APP, path], check=True)
+            if Path(path).suffix == ".fcpxml" or sys.platform.startswith("linux"):
+                self.open_local(Path(path).parent)
+            elif sys.platform == "darwin" and Path(APP).exists():
+                subprocess.run(["open", "-a", APP, path], check=True)
+            else:
+                self.open_local(path)
         else:
             QMessageBox.information(self, "No return yet", "Import a verified update first.")
 
     def open_guide(self):
-        helper = DATA / "Windows helper"
+        helper = DATA / "REAPER helper"
         helper.mkdir(exist_ok=True)
         for name in ("DAWSync.lua", "codec.lua"):
             shutil.copyfile(ROOT / "reaper" / name, helper / name)
         guide = ROOT / "docs" / "WINDOWS.md"
         if guide.exists():
             shutil.copyfile(guide, helper / "README.txt")
-        subprocess.run(["open", str(helper)], check=True)
+        self.open_local(helper)
 
     def auto_changed(self, checked):
         if checked:
@@ -370,7 +469,7 @@ class Window(QMainWindow):
         self.status.setText("Needs attention · " + text)
 
     def watch(self):
-        if self.busy or not self.auto.isChecked():
+        if self.busy or self.manual or not self.auto.isChecked():
             return
         source = Path(self.source.text())
         if not source.is_file():
@@ -401,6 +500,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", type=Path)
     parser.add_argument("--exchange", type=Path)
+    parser.add_argument("--smoke-test", action="store_true", help="Check the packaged UI and bundled data offline")
     args = parser.parse_args()
     application = QApplication(sys.argv[:1])
     application.setStyle("Fusion")
@@ -408,6 +508,15 @@ def main():
     application.setOrganizationName("DAWSync")
     window = Window(args.source, args.exchange)
     window.show()
+    if args.smoke_test:
+        application.processEvents()
+        for resource in ("reaper/DAWSync.lua", "reaper/codec.lua", "fixtures/live12-seed.als", "docs/WINDOWS.md"):
+            if not (ROOT / resource).is_file():
+                raise RuntimeError(f"Missing resource: {resource}")
+        if not window.grab().save(str(DATA / "smoke.png")):
+            raise RuntimeError("Could not capture the packaged window.")
+        window.close()
+        return
     sys.exit(application.exec())
 
 

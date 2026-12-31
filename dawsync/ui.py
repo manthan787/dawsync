@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QFrame, QGridLayout, QHB
 THEME = """
 QMainWindow, QWidget#workspace { background: #0d1018; }
 QWidget#content, QScrollArea { background: #0d1018; border: none; }
-QWidget { color: #edf0f7; font-family: 'SF Pro Text', 'Helvetica Neue'; font-size: 13px; }
+QWidget { color: #edf0f7; font-family: 'SF Pro Text', 'Helvetica Neue', 'Segoe UI', 'DejaVu Sans'; font-size: 13px; }
 QFrame#sidebar { background: #11151f; border-right: 1px solid #252c3b; }
 QScrollArea#projectList, QWidget#projectItems { background: #11151f; border: none; }
 QPushButton#project { background: transparent; border: none; color: #a5b0c5;
@@ -73,6 +73,7 @@ QToolTip { background: #252d40; color: #edf0f7; border: 1px solid #48516a; paddi
 
 def label(text, name=None):
     result = QLabel(text)
+    result.setTextFormat(Qt.TextFormat.PlainText)
     if name:
         result.setObjectName(name)
     return result
@@ -202,7 +203,7 @@ def panel(name="card"):
 
 
 def build_window(w):
-    w.setWindowTitle("DAWSync — Ableton ↔ REAPER")
+    w.setWindowTitle("DAWSync — Live, Logic Pro & REAPER")
     w.resize(1320, 900)
     w.setMinimumSize(1180, 720)
     w.setStyleSheet(THEME)
@@ -233,6 +234,9 @@ def build_window(w):
     w.add_project_button = QPushButton("+  Add project")
     w.add_project_button.clicked.connect(w.add_project)
     side.addWidget(w.add_project_button)
+    w.join_button = QPushButton("Join shared project…")
+    w.join_button.clicked.connect(w.join_project)
+    side.addWidget(w.join_button)
     hint = label("Each song keeps its own\nsettings and revision history.", "muted")
     side.addWidget(hint)
     outer.addWidget(sidebar)
@@ -257,7 +261,8 @@ def build_window(w):
     heading.addWidget(w.summary)
     header.addLayout(heading, 1)
     header.addSpacing(16)
-    header.addWidget(label("ABLETON LIVE   ↔   REAPER", "route"), 0, Qt.AlignmentFlag.AlignTop)
+    w.route = label("LIVE   /   LOGIC PRO   /   REAPER", "route")
+    header.addWidget(w.route, 0, Qt.AlignmentFlag.AlignTop)
     layout.addLayout(header)
 
     setup, setup_layout = panel()
@@ -266,11 +271,11 @@ def build_window(w):
     grid.setVerticalSpacing(11)
     grid.setColumnStretch(1, 1)
     w.source = QLineEdit(w.config.get("source", ""))
-    w.source.setPlaceholderText("Choose an Ableton Live project (.als)")
+    w.source.setPlaceholderText("Choose a Live set (.als) or Logic Pro project (.logicx)")
     w.exchange = QLineEdit(w.config.get("exchange", ""))
-    w.exchange.setPlaceholderText("Choose the band's shared Google Drive folder")
+    w.exchange.setPlaceholderText("Choose a shared folder available on this computer")
     w.setup_buttons = []
-    for row, (text, field, callback) in enumerate((("Ableton project", w.source, w.choose_source),
+    for row, (text, field, callback) in enumerate((("Local project", w.source, w.choose_source),
                                                   ("Shared folder", w.exchange, w.choose_exchange))):
         grid.addWidget(label(text, "muted"), row, 0)
         field.setFixedHeight(43)
@@ -283,7 +288,12 @@ def build_window(w):
         grid.addWidget(b, row, 2)
     setup_layout.addLayout(grid)
 
-    options = QHBoxLayout()
+    w.manual_hint = label("", "muted")
+    w.manual_hint.setWordWrap(True)
+    setup_layout.addWidget(w.manual_hint)
+    w.live_options = QWidget()
+    options = QHBoxLayout(w.live_options)
+    options.setContentsMargins(0, 0, 0, 0)
     options.setSpacing(18)
     w.loop = Check("Use saved loop range")
     w.loop.setMinimumHeight(30)
@@ -303,7 +313,7 @@ def build_window(w):
     w.auto.setToolTip("Watch the selected project's saves and incoming revisions while it is open here.")
     w.auto.setChecked(False)
     options.addWidget(w.auto)
-    setup_layout.addLayout(options)
+    setup_layout.addWidget(w.live_options)
     layout.addWidget(setup)
 
     actions = QHBoxLayout()

@@ -4,6 +4,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+import time
+import wave
+import plistlib
+
+from dawsync.package import create_revision, validate
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -65,6 +70,67 @@ class DesktopTests(unittest.TestCase):
         w.projects_list.buttons[second].setChecked(True)
         self.assertEqual(w.config["project_id"], second)
         self.assertEqual(w.tail.value(), 8)
+
+    def wait_for_jobs(self):
+        deadline = time.monotonic() + 10
+        while self.window.busy and time.monotonic() < deadline:
+            self.application.processEvents()
+            time.sleep(.005)
+        self.assertFalse(self.window.busy)
+        self.assertNotIn("Paused", self.window.status.text())
+
+    def test_join_as_logic_user_and_publish_to_same_history(self):
+        w = self.window
+        root = Path(self.temp.name)
+        stems = root / "export"
+        stems.mkdir()
+        audio = stems / "Drums.wav"
+        with wave.open(str(audio), "wb") as stream:
+            stream.setparams((2, 2, 44100, 0, "NONE", "not compressed"))
+            stream.writeframes(bytes(400))
+        rev = create_revision(root / "shared", project_id="band", project_name="Lights",
+                              sources=[dict(id="drums", name="Drums", path=audio)])
+        with patch.object(app.QFileDialog, "getOpenFileName", return_value=(str(rev / "manifest.json"), "")), \
+             patch.object(app.QInputDialog, "getItem", return_value=("Logic Pro", True)), \
+             patch.object(app.QMessageBox, "warning") as warning:
+            w.join_project()
+            self.wait_for_jobs()
+            warning.assert_not_called()
+        self.assertEqual(w.target, "logic")
+        self.assertEqual(w.projects.active, "band")
+        self.assertEqual(w.rows[0]["status"], "Imported")
+        self.assertEqual(Path(w.config["latest_return"]).suffix, ".fcpxml")
+        self.assertTrue(w.live_options.isHidden())
+        self.assertFalse(w.manual_hint.isHidden())
+        source = root / "Lights.logicx"
+        alt = source / "Alternatives/000"
+        alt.mkdir(parents=True)
+        (alt / "ProjectData").write_bytes(b"dummy")
+        (alt / "MetaData.plist").write_bytes(plistlib.dumps(dict(BeatsPerMinute=120, SampleRate=44100,
+            SongSignatureNumerator=4, SongSignatureDenominator=4)))
+        w.source.setText(str(source))
+        w.source_edited()
+        self.assertIn("44.1 kHz", w.summary.text())
+        with patch.object(app.QFileDialog, "getExistingDirectory", return_value=str(stems)), \
+             patch.object(app.QMessageBox, "warning") as warning:
+            w.publish()
+            self.wait_for_jobs()
+            warning.assert_not_called()
+        self.assertEqual({e["status"] for e in w.rows}, {"Imported", "Published"})
+        published = validate(Path(w.config["latest_revision"]))
+        self.assertEqual(published["parent_revision"], rev.name)
+        self.assertEqual(published["source_daw"], "logic")
+        self.assertEqual(w.source.text(), str(source))
+        self.assertFalse(w.auto.isChecked())
+
+    def test_manual_exports_outside_macos(self):
+        w = self.window
+        with patch.object(app.sys, "platform", "linux"):
+            w.source.setText("Demo.als")
+            w.source_edited()
+            self.assertTrue(w.live_options.isHidden())
+            self.assertIn("WAV", w.publish_button.text())
+            self.assertIn("Show", w.open_button.text())
 
     def test_controls_do_not_overlap_when_window_is_smaller(self):
         w = self.window
