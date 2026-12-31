@@ -8,3 +8,5 @@ dist/
 .dawsync/
 demo/
 fixtures/* Project/
+
+release/

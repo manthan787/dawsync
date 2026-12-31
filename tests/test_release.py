@@ -20,3 +20,25 @@ class ReleaseTests(unittest.TestCase):
             (root / "dawsync/__init__.py").write_text('__version__ = "preview"\n')
             with self.assertRaisesRegex(RuntimeError, "three-part"):
                 project_version(root)
+
+    def test_assemble_requires_complete_set_and_checksums_helper(self):
+        import hashlib
+        import zipfile
+        from scripts.release import assemble
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            prefix = "DAWSync-" + __version__ + "-"
+            for suffix in ("macOS-Apple-Silicon.zip", "macOS-Intel.zip", "Windows-x64-Setup.exe",
+                           "Linux-x86_64.tar.gz"):
+                (path / (prefix + suffix)).write_bytes(b"test")
+            with self.assertRaisesRegex(RuntimeError, "missing"):
+                assemble(path)
+            (path / (prefix + "Linux-x86_64.deb")).write_bytes(b"deb")
+            assemble(path)
+            with zipfile.ZipFile(path / (prefix + "REAPER-helper.zip")) as helper:
+                self.assertIn("DAWSync-REAPER-helper/DAWSync.lua", helper.namelist())
+            sums = (path / "SHA256SUMS.txt").read_text().splitlines()
+            self.assertEqual(len(sums), 6)
+            for line in sums:
+                digest, name = line.split("  ")
+                self.assertEqual(hashlib.sha256((path / name).read_bytes()).hexdigest(), digest)

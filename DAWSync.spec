@@ -1,6 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
 import re
+import sys
 root = Path(SPECPATH)
 version_source = (root / 'dawsync/__init__.py').read_text(encoding='utf-8')
 version_match = re.search(r'^__version__\s*=\s*["\']([^"\']+)["\']', version_source, re.MULTILINE)
@@ -34,6 +35,7 @@ exe = EXE(
     strip=False,
     upx=True,
     console=False,
+    icon=str(root / "build/DAWSync.ico") if sys.platform == "win32" else None,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
@@ -49,15 +51,16 @@ coll = COLLECT(
     upx_exclude=[],
     name='DAWSync',
 )
-app = BUNDLE(
-    coll,
-    name='DAWSync.app',
-    icon=None,
-    bundle_identifier='local.dawsync.app',
-    info_plist={
-        'CFBundleShortVersionString': app_version,
-        'CFBundleVersion': app_version,
-        'NSAppleEventsUsageDescription': 'DAWSync controls Ableton export controls through System Events to render your chosen song.',
-        'NSHighResolutionCapable': True,
-    },
-)
+if sys.platform == 'darwin':
+    app = BUNDLE(
+        coll,
+        name='DAWSync.app',
+        icon=str(root / "build/DAWSync.icns"),
+        bundle_identifier='local.dawsync.app',
+        info_plist={
+            'CFBundleShortVersionString': app_version,
+            'CFBundleVersion': app_version,
+            'NSAppleEventsUsageDescription': 'DAWSync controls Ableton export controls through System Events to render your chosen song.',
+            'NSHighResolutionCapable': True,
+        },
+    )
